@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #171310;
+  -webkit-font-smoothing: antialiased;
+  /* sin pull-to-refresh ni rebote de scroll sobre la escena */
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* taps rápidos sin el retraso/zoom de doble tap en iOS */
+button {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* el canvas no scrollea ni hace zoom nativo: los gestos quedan para la app */
+canvas {
+  display: block;
+  touch-action: none;
+}

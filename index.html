@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#171310" />
+    <!-- precarga del recorrido y del ambiente inicial: sin esto la descarga
+         del GLB (el archivo más pesado) recién arranca después de parsear
+         todo el JS y fetchear el JSON (cascada de 3 round-trips) -->
+    <link rel="preload" href="/recorrido_living.json" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="/ambiente_living.glb" as="fetch" crossorigin="anonymous" />
+    <!-- variante inicial de cada mueble seleccionable: bajan en paralelo con
+         el JS en vez de esperar a que el ambiente esté montado -->
+    <link rel="preload" href="/models/vajillero-900-scotch.glb" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="/models/mesatv-2700-scotch.glb" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="/models/contenedor-900-scotch.glb" as="fetch" crossorigin="anonymous" />
+    <title>Reno · Showroom 3D</title>
+  </head>
+  <body style="background:#171310">
+    <div id="root">
+      <!-- splash estático: se ve al instante (antes había pantalla negra
+           hasta que bajaba y parseaba todo el JS); React lo reemplaza -->
+      <div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#171310;font-family:'Segoe UI',system-ui,sans-serif">
+        <div style="width:40px;height:40px;border-radius:9999px;border:2px solid rgba(255,255,255,.15);border-top-color:#e8a558;animation:reno-spin .8s linear infinite"></div>
+        <p style="margin:0;font-size:13px;letter-spacing:.35em;color:rgba(239,233,223,.6)">CARGANDO…</p>
+      </div>
+      <style>@keyframes reno-spin{to{transform:rotate(360deg)}}</style>
+    </div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "ambiente": "dormitorio",
+  "nombre": "Dormitorio",
+  "glb": "/ambiente_dormitorio.glb",
+  "alturaCamara": 1.6,
+  "velocidad": 1.2,
+  "anchors": {
+    "anchor_cama": {
+      "pos": [0, 0, -1.5],
+      "rotY": 0,
+      "tipo": "Cama",
+      "variantes": []
+    },
+    "anchor_placard": {
+      "pos": [2.2, 0, -2.5],
+      "rotY": -90,
+      "tipo": "Placard",
+      "variantes": []
+    }
+  },
+  "recorrido": [
+    { "id": "inicio",  "nombre": "Bienvenida", "camPos": [0.0, 1.6, 3.0], "lookAt": [0.0, 1.4, -1.0], "accion": "avanzar" },
+    { "id": "cama",    "nombre": "Cama",       "camPos": [1.4, 1.6, 1.2], "lookAt": [0.0, 0.6, -1.5], "accion": "seleccionar", "anchor": "anchor_cama" },
+    { "id": "placard", "nombre": "Placard",    "camPos": [0.2, 1.6, -0.5], "lookAt": [2.2, 1.2, -2.5], "accion": "seleccionar", "anchor": "anchor_placard" },
+    { "id": "vuelta",  "nombre": "Living",     "camPos": [0.0, 1.6, 3.2], "lookAt": [0.0, 1.4, 4.5],  "accion": "puerta", "destino": "living" }
+  ]
+}
