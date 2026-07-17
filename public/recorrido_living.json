@@ -9,7 +9,7 @@
       "pos": [-1.3, 0, 4.24],
       "rotY": 90,
       "tipo": "Vajillero",
-      "ledPool": 6,
+      "ledPool": 3,
       "ledBajo": true,
       "variantes": [
         "/models/vajillero-900-scotch.glb",
@@ -41,7 +41,7 @@
       "pos": [3.75, 0, -2.2],
       "rotY": 180,
       "tipo": "Contenedor",
-      "ledPool": 2,
+      "ledPool": 1,
       "variantes": [
         "/models/contenedor-900-scotch.glb",
         "/models/contenedor-900-scotch-vitrina.glb",

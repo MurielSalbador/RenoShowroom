@@ -9,14 +9,27 @@ import { texturaGlowPiso } from '../utils/glow.js'
 
 // Placeholder para variantes sin GLB (o mientras carga la primera): caja gris
 // semitransparente con el tipo de mueble flotando encima.
+// Geometría y material COMPARTIDOS a nivel módulo + dispose={null}: si cada
+// placeholder creara los suyos, R3F los disponía al desmontarse (cuando el
+// GLB termina de cargar) y ese dispose en pleno compileAsync rompía el poll
+// interno de three ("reading 'isReady'") dejando el overlay colgado.
+const GEO_PLACEHOLDER = new THREE.BoxGeometry(1, 1, 0.5)
+// basic porque la escena no tiene luces (todo unlit)
+const MAT_PLACEHOLDER = new THREE.MeshBasicMaterial({
+  color: '#8d8574',
+  transparent: true,
+  opacity: 0.3,
+  depthWrite: false,
+})
 function Placeholder({ tipo }) {
   return (
     <group>
-      <mesh position={[0, 0.5, 0]}>
-        <boxGeometry args={[1, 1, 0.5]} />
-        {/* basic porque la escena no tiene luces (todo unlit) */}
-        <meshBasicMaterial color="#8d8574" transparent opacity={0.3} depthWrite={false} />
-      </mesh>
+      <mesh
+        position={[0, 0.5, 0]}
+        geometry={GEO_PLACEHOLDER}
+        material={MAT_PLACEHOLDER}
+        dispose={null}
+      />
       <Html center position={[0, 1.3, 0]} zIndexRange={[10, 0]} wrapperClass="pointer-events-none">
         <div className="pointer-events-none select-none whitespace-nowrap rounded-full border border-white/15 bg-panel/80 px-3 py-1 text-xs tracking-wide text-tinta/90 backdrop-blur-sm">
           {tipo}
@@ -101,10 +114,13 @@ function ModeloVariante({ url, abierto, ledBajo, onListo }) {
     // (centro del perfil, corrida unos cm hacia adentro del módulo) y el
     // anchor las enciende en su pool fijo, ya en coordenadas normalizadas.
     const offset = new THREE.Vector3(-centro.x, -caja.min.y, -centro.z)
-    // UNA luz por tira, a media altura y con más radio: three.js evalúa todas
-    // las luces de la escena en cada píxel de cada material standard, así que
-    // duplicar puntos por tira (antes 2) duplicaba el costo de TODO el frame
-    const luces = tirasLed.map((b) => {
+    // UNA luz por MÓDULO (par de tiras enfrentadas), a media altura: three.js
+    // evalúa todas las luces de la escena en cada píxel de cada material
+    // standard, así que cada punto menos abarata TODO el frame Y acorta la
+    // compilación de shaders del arranque. Las tiras van de a dos contra los
+    // laterales de cada módulo: ordenadas por Z, cada par consecutivo es un
+    // módulo y su punto medio ilumina ambas tiras a la vez.
+    const puntosTira = tirasLed.map((b) => {
       const cx = (b.min.x + b.max.x) / 2
       const cz = (b.min.z + b.max.z) / 2
       const alto = b.max.y - b.min.y
@@ -117,6 +133,12 @@ function ModeloVariante({ url, abierto, ledBajo, onListo }) {
         cz + haciaAdentro.z,
       ).add(offset)
     })
+    puntosTira.sort((a, b) => a.z - b.z)
+    const luces = []
+    for (let i = 0; i < puntosTira.length; i += 2) {
+      const par = puntosTira[i + 1]
+      luces.push(par ? puntosTira[i].clone().lerp(par, 0.5) : puntosTira[i])
+    }
     // --- puertas: buscar hojas (nodo más alto que cumple; sin descender) ---
     const hojas = []
     const buscaHojas = (nodo) => {
@@ -279,7 +301,7 @@ function ModeloVariante({ url, abierto, ledBajo, onListo }) {
 // cambiarla obliga a three.js a recompilar todos los shaders y el selector se
 // congela. La variante activa reporta sus tiras vía onListo y acá solo se
 // reposicionan y encienden, que es gratis. El tamaño del pool viene del JSON
-// ("ledPool": máx. de tiras entre las variantes del anchor).
+// ("ledPool": máx. de MÓDULOS —pares de tiras— entre las variantes del anchor).
 function PoolLedInterior({ cantidad, tiras }) {
   const refs = useRef([])
 
@@ -289,8 +311,9 @@ function PoolLedInterior({ cantidad, tiras }) {
       const pos = tiras[i]
       if (pos) {
         luz.position.copy(pos)
-        // compensa que ahora hay UNA luz por tira (antes dos de 0.42)
-        luz.intensity = 0.7
+        // compensa que ahora hay UNA luz por módulo (par de tiras): suma la
+        // intensidad de las dos luces por tira que reemplaza
+        luz.intensity = 1.4
       } else {
         luz.intensity = 0
       }

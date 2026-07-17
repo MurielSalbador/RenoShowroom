@@ -39,9 +39,10 @@ export default function Luces() {
       {/* acento sobre el cuadro de la pared derecha */}
       <pointLight color="#ffd7a8" position={[3.1, 2.5, -2.2]} intensity={5} distance={4} decay={2} />
 
-      {/* rincón de lectura: la lámpara de pie y la de mesa "emiten" de verdad */}
-      <pointLight color="#ffc27d" position={[3.5, 1.5, -3.8]} intensity={6} distance={5} decay={2} />
-      <pointLight color="#ffc27d" position={[1.9, 0.9, -3.55]} intensity={2.5} distance={3} decay={2} />
+      {/* rincón de lectura: UNA luz cubre lámpara de pie y de mesa (eran dos;
+          cada point light encarece el shader de TODOS los materiales standard
+          de la escena, y a esta distancia la segunda casi no se leía) */}
+      <pointLight color="#ffc27d" position={[3.05, 1.35, -3.72]} intensity={7.5} distance={5} decay={2} />
 
       {/* acá NO va ninguna luz pegada a vajillero/contenedor: generaba un
           hotspot quemado en el frente. Su LED cálido interior se enciende

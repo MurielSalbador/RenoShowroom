@@ -221,12 +221,14 @@ function Bolardo({ pos, texPool }) {
         <cylinderGeometry args={[0.048, 0.06, 0.84, 12]} />
         <meshStandardMaterial color="#15181c" roughness={0.8} />
       </mesh>
-      {/* tapa emisiva: con el Bloom gana halo */}
+      {/* tapa emisiva: con el Bloom gana halo. Acá NO va pointLight: el halo
+          + el pool aditivo de abajo ya venden el farol, y cada point light de
+          la escena encarece el shader de TODOS los materiales standard (las
+          3 de los bolardos solo pintaban pasto a 8 m de la ventana) */}
       <mesh position={[0, 0.865, 0]}>
         <cylinderGeometry args={[0.046, 0.048, 0.05, 12]} />
         <meshStandardMaterial color="#ffca80" emissive="#ffca80" emissiveIntensity={3} roughness={0.4} />
       </mesh>
-      <pointLight position={[0, 0.92, 0]} color="#ffca80" intensity={3.5} distance={3.4} decay={2} />
       {/* pool de luz en el pasto */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.015, 0]}>
         <circleGeometry args={[0.95, 24]} />

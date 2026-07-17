@@ -25,6 +25,7 @@ export default function Ambiente() {
   const gl = useThree((s) => s.gl)
   const camera = useThree((s) => s.camera)
   const escenaR3F = useThree((s) => s.scene)
+  const advance = useThree((s) => s.advance)
 
   useEffect(() => {
     scene.traverse((o) => {
@@ -107,14 +108,86 @@ export default function Ambiente() {
     // entrada se veía congelada varios segundos (parecía que "seguía
     // cargando"). compileAsync usa KHR_parallel_shader_compile: no bloquea.
     let vivo = true
-    const listo = () => vivo && setAmbienteListo(true)
+    const listo = () => {
+      if (!vivo) return
+      vivo = false
+      // frame de calentamiento con el frameloop todavía pausado: sube las
+      // geometrías a GPU y compila los shaders del composer (Bloom), que
+      // compileAsync no cubre. Así el primer frame visible no paga nada.
+      try {
+        advance(performance.now())
+      } catch {
+        // si el warm-up falla igual se destapa: peor un tirón que colgarse
+      }
+      setAmbienteListo(true)
+    }
+    // Subir también las TEXTURAS a GPU detrás del overlay: compileAsync
+    // compila programas, pero three sube cada textura recién en el primer
+    // frame que la dibuja — sin esto, el frame del "destape" pagaba todos
+    // los uploads juntos y la entrada arrancaba con un tirón.
+    escenaR3F.traverse((o) => {
+      const m = o.material
+      if (!m) return
+      for (const t of [m.map, m.emissiveMap, m.bumpMap, m.envMap]) {
+        if (t) gl.initTexture(t)
+      }
+    })
+    // Red de seguridad: si el poll interno de compileAsync muere (p.ej. un
+    // material disposeado a mitad de la compilación), su promesa no se
+    // resuelve NUNCA y el overlay quedaba colgado. Pasados 15 s se destapa
+    // igual: peor algún tirón que una pantalla de carga eterna.
+    const tope = setTimeout(listo, 15000)
+    // Calentamiento en tandas tras compileAsync: en Windows, ANGLE reporta
+    // los programas "listos" pero el driver D3D hace el trabajo caro recién
+    // en el PRIMER USO de cada programa (getUniforms). Si eso pasaba junto
+    // (un solo render), el hilo quedaba clavado ~8 s y el anillo de carga se
+    // congelaba ("se traba al cargar"). Acá se fuerza programa por programa,
+    // devolviendo el hilo entre cada uno: tarda lo mismo pero el progreso
+    // sigue vivo. En la visita siguiente la caché de shaders del navegador
+    // lo hace casi gratis.
+    const calentar = async () => {
+      if (!gl.properties) return
+      const vistos = new Set()
+      const mats = []
+      escenaR3F.traverse((o) => {
+        if (o.material) mats.push(...[].concat(o.material))
+      })
+      for (const m of mats) {
+        if (!vivo) return
+        const prog = gl.properties.get(m)?.currentProgram
+        if (!prog || vistos.has(prog)) continue
+        vistos.add(prog)
+        try {
+          prog.getUniforms() // fuerza el tramo perezoso del driver, solo este programa
+        } catch {
+          /* material dispuesto a mitad de camino: seguir con el resto */
+        }
+        await new Promise((r) => setTimeout(r)) // el anillo respira entre programas
+      }
+    }
+    // Compilar la variante de shader que se usa DE VERDAD: la escena nunca se
+    // dibuja al canvas sino al target HDR del EffectComposer, y para three
+    // "al canvas" (ACES + sRGB) y "a un target" (lineal, sin tone mapping)
+    // son DOS programas distintos por material. compileAsync a secas
+    // compilaba ~30 programas para el canvas que jamás se usan, y la variante
+    // real se compilaba igual en el primer frame (doble costo, medido ~10 s
+    // congelado). Bindear un target de 4×4 durante compile hace que la clave
+    // de programa coincida con la del composer.
+    const targetCompilacion = new THREE.WebGLRenderTarget(4, 4)
+    gl.setRenderTarget(targetCompilacion)
     const p = gl.compileAsync?.(escenaR3F, camera)
-    if (p?.then) p.then(listo, listo)
-    else listo()
+    gl.setRenderTarget(null)
+    const alFinal = () => {
+      targetCompilacion.dispose()
+      listo()
+    }
+    if (p?.then) p.then(() => calentar().then(alFinal, alFinal), alFinal)
+    else alFinal()
     return () => {
       vivo = false
+      clearTimeout(tope)
     }
-  }, [scene, config, ambienteId, gl, camera, escenaR3F, setAmbienteListo])
+  }, [scene, config, ambienteId, gl, camera, escenaR3F, advance, setAmbienteListo])
 
   return (
     <>

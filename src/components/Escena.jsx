@@ -31,6 +31,7 @@ function FovAdaptativo() {
 export default function Escena() {
   const config = useTour((s) => s.config)
   const ambienteId = useTour((s) => s.ambienteId)
+  const ambienteListo = useTour((s) => s.ambienteListo)
   const setAmbienteError = useTour((s) => s.setAmbienteError)
 
   // Resolución adaptativa: arranca en dpr 1 (entrada fluida garantizada) y
@@ -46,6 +47,13 @@ export default function Escena() {
   return (
     <Canvas
       dpr={dpr}
+      // frameloop PAUSADO mientras carga/compila: si el loop sigue dibujando,
+      // cada draw con un shader a medio compilar bloquea el hilo principal
+      // esperando al compilador del driver (medido: tareas de 1.6/4.9/3.2 s
+      // que congelaban el anillo de carga). Pausado, compileAsync compila en
+      // paralelo de verdad y Ambiente dispara un frame de calentamiento
+      // (advance) antes de destapar.
+      frameloop={ambienteListo ? 'always' : 'never'}
       // antialias del canvas apagado: con EffectComposer el AA real es el
       // multisampling del composer; el MSAA del canvas se pagaba al vacío
       gl={{ antialias: false, powerPreference: 'high-performance' }}
@@ -56,9 +64,21 @@ export default function Escena() {
         // el GLB unlit apenas se comprime en las altas luces (exposure lo compensa)
         gl.toneMapping = THREE.ACESFilmicToneMapping
         gl.toneMappingExposure = 1.05
+        // En producción no consultar el estado de compilación de cada shader:
+        // cada consulta espera de forma SINCRÓNICA al compilador del driver
+        // (en Windows, Chrome/Edge compilan vía ANGLE→Direct3D, que es lento)
+        // y la fase "Preparando la escena" se congelaba segundos. En dev queda
+        // activo para ver errores de shader.
+        if (import.meta.env.PROD) gl.debug.checkShaderErrors = false
       }}
     >
       <PerformanceMonitor
+        // si la GPU queda justo en el borde, subir/bajar dpr entra en un
+        // vaivén infinito (cada cambio realoca los targets del composer y se
+        // siente como un tirón periódico): tras 3 idas y vueltas, onFallback
+        // clava dpr 1 y no se toca más
+        flipflops={3}
+        onFallback={() => setDpr(1)}
         onIncline={() => setDpr(Math.min(1.5, window.devicePixelRatio))}
         onDecline={() => setDpr(1)}
       />
